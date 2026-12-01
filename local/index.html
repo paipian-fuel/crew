@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>劇組交通報帳</title>
+<meta name="description" content="劇組交通費與停車費報帳：多站跑道具行程、停車單照片、製片彙整與零用金對帳。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE work：劇組每天用的報帳工具，安靜、清楚、手機好按
+   IDEA 一疊交通費報支單：細格線、站與站之間的虛線路段、製片核准蓋紅色印章
+   PICTURE 打開就是正在填的報帳單，右側（手機在底部）是即時合計
+   COLOUR 白紙、墨黑、印泥紅 #c8102e 核准、原子筆藍 #1d3f8f 為操作色
+   TYPE Noto Sans TC 900 標題 + Noto Sans TC 內文
+   LAYOUT 上方專案名與分頁；記一趟：表單左、合計右；手機單欄、合計固定在底部 */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121316);--ink:light-dark(#15171c,#eceae6);--mute:light-dark(#5b5f69,#a4a6ad);--rule:light-dark(#d9dbe0,#30333a);--soft:light-dark(#f4f5f7,#1b1d22);--red:light-dark(#c8102e,#ff5a6e);--blue:light-dark(#1d3f8f,#8fb0ff);--blueSoft:light-dark(#e8eef9,#1a2440);--redSoft:light-dark(#fbe9ec,#3a1a20)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+.wrap{max-width:1180px;margin:0 auto;padding-inline:max(4vw,16px)}
+header.top{border-bottom:2px solid var(--ink);padding-top:18px}
+.titlerow{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 16px}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.1;font-weight:900;margin:0;letter-spacing:-.01em}
+.sync{font-size:14px;color:var(--mute)}
+.sync.warn{color:var(--red)}
+nav.tabs{display:flex;gap:4px;overflow-x:auto;margin-top:12px;scrollbar-width:none}
+nav.tabs a{flex:none;text-decoration:none;color:var(--mute);padding:10px 14px;min-height:44px;display:flex;align-items:center;gap:6px;border-bottom:3px solid transparent;font-weight:500}
+nav.tabs a[aria-current=page]{color:var(--ink);border-bottom-color:var(--blue)}
+nav.tabs a:focus-visible{outline:2px solid var(--blue)}
+.badge{font-size:13px;background:var(--soft);border-radius:99px;padding:0 8px}
+main{padding-block:20px 120px}
+h2{font-size:22px;margin:0 0 12px;font-weight:900}
+h3{font-size:17px;margin:18px 0 8px}
+.mute{color:var(--mute);font-size:14px}
+.note{font-size:14px;color:var(--mute);margin:6px 0 0}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--rule);border-radius:6px;padding:9px 10px;min-height:44px;width:100%}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left}
+input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
+input[type=date]::-webkit-datetime-edit{padding:0}
+input:focus-visible,select:focus-visible,button:focus-visible,a.btn:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+button,a.btn,label.btn{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:6px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button:hover,a.btn:hover,label.btn:hover{background:var(--soft)}
+button.pri{background:var(--blue);border-color:var(--blue);color:var(--bg);font-weight:700}
+button.pri:hover{filter:brightness(1.1);background:var(--blue)}
+button.red{border-color:var(--red);color:var(--red)}
+button.ghost{border-color:var(--rule)}
+button:disabled{opacity:.5;cursor:not-allowed}
+.grid{display:grid;gap:12px}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.wide{grid-column:span 2}
+.form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,20em);gap:24px;align-items:start}
+.sheet{border:2px solid var(--ink);border-radius:4px;padding:16px}
+.stops{margin:14px 0 6px;border-top:1px solid var(--rule)}
+.stop{display:grid;grid-template-columns:32px minmax(0,1fr) 7.5em 7.5em auto;gap:8px;align-items:end;padding:10px 0}
+.leg{display:flex;align-items:center;gap:8px;padding-left:15px;color:var(--mute);font-size:13px}
+.leg::before{content:"";width:0;height:22px;border-left:2px dashed var(--rule)}
+.dot{width:28px;height:28px;border-radius:50%;border:2px solid var(--blue);display:grid;place-items:center;font-size:13px;font-weight:700;color:var(--blue);margin-bottom:8px}
+.stop .tools{display:flex;gap:6px;align-items:center}
+.photo{position:relative;width:44px;height:44px;border:1.5px dashed var(--rule);border-radius:6px;display:grid;place-items:center;cursor:pointer;overflow:hidden;font-size:12px;color:var(--mute);flex:none}
+.photo input{position:absolute;inset:0;opacity:0;cursor:pointer;min-height:0}
+.photo img{width:100%;height:100%;object-fit:cover}
+.iconbtn{min-width:44px;padding:0;border-color:var(--rule)}
+.total{position:sticky;top:12px;border:2px solid var(--ink);border-radius:4px;padding:16px}
+.total .big{font-size:clamp(34px,5vw,46px);font-weight:900;line-height:1.05;white-space:nowrap}
+.lines{margin:10px 0;font-size:15px}
+.lines div{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--rule)}
+.lines b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.formula{font-size:13px;color:var(--mute);margin:8px 0 12px}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.filters{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.filters label{flex:1 1 10em}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,22em),1fr));gap:14px}
+.card{position:relative;border:1.5px solid var(--rule);border-radius:6px;padding:14px;display:flex;flex-direction:column;gap:6px}
+.card .hd{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--mute)}
+.card .amt{font-size:26px;font-weight:900;white-space:nowrap}
+.card .route{font-size:15px}
+.card .meta{font-size:13px;color:var(--mute)}
+.card .thumbs{display:flex;gap:6px;flex-wrap:wrap}
+.card .thumbs img{width:48px;height:48px;object-fit:cover;border-radius:4px;border:1px solid var(--rule)}
+.card .actions button{min-height:40px;padding:6px 10px;font-size:14px}
+.stamp{position:absolute;right:14px;top:38px;border:3px solid var(--red);color:var(--red);border-radius:50%;width:62px;height:62px;display:grid;place-items:center;font-weight:900;font-size:15px;transform:rotate(-14deg);background:color-mix(in srgb,var(--bg) 70%,transparent);pointer-events:none}
+.stamp.ret{border-color:var(--blue);color:var(--blue);border-radius:8px;height:40px}
+.pill{font-size:13px;padding:1px 9px;border-radius:99px;white-space:nowrap;background:var(--soft)}
+.pill.sub{background:var(--blueSoft);color:var(--blue)}
+.retnote{font-size:14px;color:var(--blue);background:var(--blueSoft);padding:6px 8px;border-radius:4px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{border-bottom:1px solid var(--rule);padding:8px 10px;text-align:left}
+th{border-bottom:2px solid var(--ink);white-space:nowrap;font-weight:700}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.neg td.bal{color:var(--red);font-weight:700}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);margin-bottom:18px}
+.kpis div{padding:12px 12px 12px 0}
+.kpis b{display:block;font-size:clamp(22px,3vw,30px);font-weight:900;white-space:nowrap}
+.kpis span{font-size:13px;color:var(--mute)}
+.empty{border:1.5px dashed var(--rule);border-radius:6px;padding:24px;text-align:center;color:var(--mute)}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:6px;font-size:15px;z-index:20;max-width:90vw}
+@media(max-width:860px){.form{grid-template-columns:minmax(0,1fr)}.total{position:fixed;left:0;right:0;bottom:0;top:auto;border-radius:0;border-width:2px 0 0;background:var(--bg);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));z-index:10;display:flex;align-items:center;justify-content:space-between;gap:12px}.total .lines,.total .formula,.total .lbl{display:none}.total .big{font-size:28px}.total .actions{flex-wrap:nowrap}}
+@media(max-width:600px){.g3,.g2{grid-template-columns:minmax(0,1fr)}.wide{grid-column:auto}.stop{grid-template-columns:32px minmax(0,1fr) minmax(0,1fr);}.stop .nm{grid-column:2/4}.stop .km{grid-column:2}.stop .pk{grid-column:3}.stop .tools{grid-column:2/4;justify-content:flex-end}table{font-size:13px}th,td{padding:6px 4px}}
+@media(prefers-reduced-motion:no-preference){.stamp{animation:stamp .35s ease-out}@keyframes stamp{from{transform:rotate(-14deg) scale(1.6);opacity:0}to{transform:rotate(-14deg) scale(1);opacity:1}}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+<div class="titlerow"><h1 id="pname">劇組交通報帳</h1><span class="sync" id="sync">資料存在這個瀏覽器</span></div>
+<nav class="tabs" aria-label="分頁">
+<a href="#new" data-v="new">記一趟</a>
+<a href="#parking" data-v="parking">記停車</a>
+<a href="#trips" data-v="trips">紀錄 <span class="badge" id="cnt">0</span></a>
+<a href="#summary" data-v="summary">製片彙整</a>
+<a href="#rules" data-v="rules">設定與備份</a>
+</nav>
+</div></header>
+<main class="wrap" id="app"><p class="mute">載入中…</p></main>
+<script>
+{
+const VEH={car:'汽車',scooter:'機車',truck:'小貨車'};
+const ST={submitted:'待核准',approved:'已核准',returned:'已退回'};
+const DEF={name:'測試專案',rates:{car:3,scooter:2,truck:4},groups:['美術組','製片組','器材組','場務組','服裝組','演員管理'],cash:{'美術組':10000}};
+const S={PH:{},P:null,ft:'全部',trips:[],cfg:JSON.parse(JSON.stringify(DEF)),db:null,assets:null,dl:null,uid:null,mode:'wait',view:'new',fg:'全部',fs:'全部',retId:null,delId:null,F:null,busy:false};
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
+const money=n=>Math.round(n).toLocaleString('zh-TW')+' 元';
+const km1=n=>(Math.round(n*10)/10).toLocaleString('zh-TW');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const blankP=()=>({id:null,kind:'parking',date:today(),group:'美術組',person:'',place:'',amount:'',time:'',scene:'',purpose:'',ph:''});
+const blank=()=>({id:null,date:today(),group:'美術組',person:'',vehicle:'car',purpose:'',scene:'',props:'',toll:0,stops:[{n:'',km:0,pk:''},{n:'',km:'',pk:''}]});
+function calc(t){if(t.kind==='parking'){const a=num(t.amount);return{km:0,rate:0,fuel:0,park:a,toll:0,trans:0,total:a}}const stops=t.stops||[];const km=stops.slice(1).reduce((a,s)=>a+num(s.km),0);const rate=num((S.cfg.rates||{})[t.vehicle]);const fuel=Math.round(km*rate);const park=stops.reduce((a,s)=>a+num(s.pk),0);const toll=num(t.toll);return{km,rate,fuel,park,toll,trans:fuel+toll,total:fuel+park+toll}}
+function toast(m){const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
+function setSync(t,warn){const e=$('#sync');e.textContent=t;e.classList.toggle('warn',!!warn)}
+/* ---------- storage ---------- */
+const LKEY='crewtrip-local';
+function loadLocal(){try{const d=JSON.parse(localStorage.getItem(LKEY)||'{}');if(d.trips)S.trips=d.trips;if(d.cfg)S.cfg=Object.assign({},DEF,d.cfg)}catch(e){}}
+function saveLocal(){try{localStorage.setItem(LKEY,JSON.stringify({trips:S.trips,cfg:S.cfg}))}catch(e){toast('儲存空間不足，請先匯出備份')}}
+const newId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+async function putTrip(body,id){
+if(id){const i=S.trips.findIndex(t=>t.id===id);if(i>=0)S.trips[i]=Object.assign({id},body)}else S.trips.push(Object.assign({id:newId('t')},body));saveLocal();render()}
+async function patchTrip(id,patch){const t=S.trips.find(x=>x.id===id);if(!t)return;const body=Object.assign({},t,patch);delete body.id;await putTrip(body,id)}
+async function delTrip(id){S.trips=S.trips.filter(t=>t.id!==id);saveLocal();render()}
+async function putCfg(cfg){S.cfg=cfg;saveLocal();render()}
+/* ---------- routing ---------- */
+function route(){const h=location.hash.slice(1);S.view=['new','parking','trips','summary','rules'].includes(h)?h:'new';render()}
+window.addEventListener('hashchange',route);
+/* ---------- views ---------- */
+function render(){
+$('#pname').textContent=S.cfg.name||'劇組交通報帳';
+$('#cnt').textContent=S.trips.length;
+document.querySelectorAll('nav.tabs a').forEach(a=>{if(a.dataset.v===S.view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+if(S.mode==='wait'){$('#app').innerHTML='<p class="mute">正在連上專案資料…</p>';return}
+const v={new:vNew,parking:vPark,trips:vTrips,summary:vSum,rules:vRules}[S.view];$('#app').innerHTML=v();
+if(S.view==='new')upTotal();if(S.view==='parking')upP();
+}
+function groupOpts(sel,all){return(all?['全部']:[]).concat(S.cfg.groups||[]).map(g=>`<option ${g===sel?'selected':''}>${esc(g)}</option>`).join('')}
+function vNew(){
+if(!S.F)S.F=blank();const F=S.F;
+const stops=F.stops.map((s,i)=>`${i?`<div class="leg">距上一站</div>`:''}<div class="stop">
+<div class="dot">${i+1}</div>
+<label class="nm">${i===0?'出發地':'第 '+(i+1)+' 站'}<input data-s="${i}" data-k="n" value="${esc(s.n)}" placeholder="${i===0?'例：美術工作室':'例：道具行'}"></label>
+${i?`<label class="km">公里數<input data-s="${i}" data-k="km" type="number" inputmode="decimal" step="0.1" min="0" value="${esc(s.km)}"></label>`:'<span class="km"></span>'}
+<label class="pk">停車費<input data-s="${i}" data-k="pk" type="number" inputmode="numeric" min="0" value="${esc(s.pk)}" placeholder="0"></label>
+<div class="tools">${!S.photoOff?`<label class="photo" title="停車單照片">${s.ph?`<img src="${esc(phSrc(s.ph))}" alt="停車單">`:(s.up?'上傳中':'照片')}<input type="file" accept="image/*" data-ph="${i}" aria-label="第 ${i+1} 站停車單照片"></label>`:''}${F.stops.length>2&&i>0?`<button class="iconbtn" data-rm="${i}" aria-label="刪除第 ${i+1} 站">✕</button>`:''}</div>
+</div>`).join('');
+return `<div class="form"><div class="sheet">
+<h2>${F.id?'修改這一趟':'記一趟'}</h2>
+<div class="grid g3">
+<label>日期<input type="date" data-f="date" value="${esc(F.date)}"></label>
+<label>組別<select data-f="group">${groupOpts(F.group)}</select></label>
+<label>姓名<input data-f="person" value="${esc(F.person)}" placeholder="例：王小明"></label>
+<label>車種<select data-f="vehicle">${Object.entries(VEH).map(([k,l])=>`<option value="${k}" ${k===F.vehicle?'selected':''}>${l}（每公里 ${esc(S.cfg.rates[k])} 元）</option>`).join('')}</select></label>
+<label>場次<input data-f="scene" value="${esc(F.scene)}" placeholder="例：第 12 場"></label>
+<label>國道通行費<input data-f="toll" type="number" inputmode="numeric" min="0" value="${esc(F.toll)}"></label>
+</div>
+<div class="grid g2" style="margin-top:12px">
+<label>事由<input data-f="purpose" value="${esc(F.purpose)}" placeholder="例：取道具、還租借品"></label>
+<label>道具／物品<input data-f="props" value="${esc(F.props)}" placeholder="例：桌燈、木櫃"></label>
+</div>
+<div class="stops">${stops}</div>
+<div class="actions"><button data-add>＋ 加一站</button><a class="btn" id="gmap" href="#" target="_blank" rel="noopener">在 Google 地圖查各段距離</a></div>
+<p class="note">測試版請手動填每段公里數：這個頁面不能直接連線到地圖服務。${!S.photoOff?'停車單可拍照附上。':'這個瀏覽器不支援儲存照片。'}</p>
+</div>
+<aside class="total" aria-live="polite">
+<div><div class="lbl mute">本趟合計</div><div class="big" id="tBig">0 元</div></div>
+<div class="lines" id="tLines"></div>
+<div class="formula" id="tFormula"></div>
+<div class="actions"><button class="pri" data-save ${S.busy?'disabled':''}>${F.id?'更新':'送出'}</button><button class="ghost" data-reset>${F.id?'取消修改':'清空'}</button></div>
+</aside></div>`}
+function vPark(){if(!S.P)S.P=blankP();const P=S.P;
+return `<div class="form"><div class="sheet">
+<h2>${P.id?'修改停車費':'記停車'}</h2>
+<p class="mute" style="margin-top:-6px">不屬於某一趟的停車費，例如整天停在片場、場勘停車、停車場月租。跑道具途中的停車費，請在「記一趟」的各站填寫。</p>
+<div class="grid g3">
+<label>日期<input type="date" data-p="date" value="${esc(P.date)}"></label>
+<label>組別<select data-p="group">${groupOpts(P.group)}</select></label>
+<label>姓名<input data-p="person" value="${esc(P.person)}" placeholder="例：王小明"></label>
+<label>停車地點<input data-p="place" value="${esc(P.place)}" placeholder="例：片場旁停車場"></label>
+<label>金額<input data-p="amount" type="number" inputmode="numeric" min="0" value="${esc(P.amount)}" placeholder="0"></label>
+<label>時段<input data-p="time" value="${esc(P.time)}" placeholder="例：09:00–21:00"></label>
+<label>場次<input data-p="scene" value="${esc(P.scene)}" placeholder="例：第 12 場"></label>
+<label class="wide">事由<input data-p="purpose" value="${esc(P.purpose)}" placeholder="例：拍攝日整天停車"></label>
+</div>
+${!S.photoOff?`<div style="margin-top:14px;display:flex;align-items:center;gap:10px"><label class="photo" title="停車單照片">${P.ph?`<img src="${esc(phSrc(P.ph))}" alt="停車單">`:(P.up?'上傳中':'照片')}<input type="file" accept="image/*" data-pph="1" aria-label="停車單照片"></label><span class="mute">停車單或發票照片</span></div>`:'<p class="note">這個瀏覽器不支援儲存照片。</p>'}
+</div>
+<aside class="total" aria-live="polite">
+<div><div class="lbl mute">停車費</div><div class="big" id="pBig">0 元</div></div>
+<div class="formula" id="pFormula"></div>
+<div class="actions"><button class="pri" data-savep ${S.busy?'disabled':''}>${P.id?'更新':'送出'}</button><button class="ghost" data-resetp>${P.id?'取消修改':'清空'}</button></div>
+</aside></div>`}
+function upP(){const P=S.P;if(!P||!$('#pBig'))return;$('#pBig').textContent=money(num(P.amount));$('#pFormula').textContent=[P.place,P.time].filter(Boolean).join('｜')||'單獨一筆停車費，彙整時算在停車費'}
+function upTotal(){const F=S.F;if(!F||!$('#tBig'))return;const c=calc(F);
+$('#tBig').textContent=money(c.total);
+$('#tLines').innerHTML=`<div><span>里程</span><b>${km1(c.km)} km</b></div><div><span>油資</span><b>${money(c.fuel)}</b></div><div><span>停車費</span><b>${money(c.park)}</b></div><div><span>國道通行費</span><b>${money(c.toll)}</b></div>`;
+$('#tFormula').textContent=`${km1(c.km)} km × ${c.rate} 元（${VEH[F.vehicle]}）＝ ${money(c.fuel)}；停車 ${F.stops.filter(s=>num(s.pk)).length} 筆`;
+const names=F.stops.map(s=>s.n.trim()).filter(Boolean);const a=$('#gmap');
+if(names.length>=2){const u=new URL('https://www.google.com/maps/dir/');u.searchParams.set('api','1');u.searchParams.set('origin',names[0]);u.searchParams.set('destination',names[names.length-1]);if(names.length>2)u.searchParams.set('waypoints',names.slice(1,-1).join('|'));u.searchParams.set('travelmode','driving');a.href=u.toString();a.removeAttribute('aria-disabled');a.style.opacity=''}else{a.href='#';a.setAttribute('aria-disabled','true');a.style.opacity='.5'}}
+function filtered(){return S.trips.filter(t=>(S.ft==='全部'||(S.ft==='停車'?t.kind==='parking':t.kind!=='parking'))&&(S.fg==='全部'||t.group===S.fg)&&(S.fs==='全部'||t.status===S.fs)).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.updatedAt||0)-(a.updatedAt||0))}
+function routeText(t){if(t.kind==='parking')return '停車：'+(t.place||'（未填地點）');return(t.stops||[]).map(s=>s.n||'（未填）').join(' → ')}
+function vTrips(){
+const list=filtered();
+const cards=list.map(t=>{const c=calc(t);const ph=t.kind==='parking'?(t.ph?[{ph:t.ph,n:t.place}]:[]):(t.stops||[]).filter(s=>s.ph);
+return `<article class="card">
+${t.status==='approved'?'<div class="stamp">核准</div>':t.status==='returned'?'<div class="stamp ret">退回</div>':''}
+<div class="hd"><span>${esc(t.date)}｜${esc(t.group)}</span><span class="pill ${t.status==='submitted'?'sub':''}">${esc(ST[t.status]||'待核准')}</span></div>
+<div><b>${esc(t.person||'（未填姓名）')}</b> <span class="pill">${t.kind==='parking'?'單獨停車':'行程'}</span> <span class="meta">${t.kind==='parking'?'':esc(VEH[t.vehicle]||'')}</span>${t.sample?' <span class="pill">示例</span>':''}</div>
+<div class="amt">${money(c.total)}</div>
+<div class="route">${esc(routeText(t))}</div>
+<div class="meta">${t.kind==='parking'?esc(t.time||''):`交通 ${money(c.trans)}（${km1(c.km)} km × ${c.rate} 元${c.toll?'＋國道 '+c.toll:''}）｜停車 ${money(c.park)}`}</div>
+<div class="meta">${[t.scene,t.purpose,t.props].filter(Boolean).map(esc).join('｜')}</div>
+${ph.length?`<div class="thumbs">${ph.map(s=>`<img src="${esc(phSrc(s.ph))}" alt="${esc(s.n)} 停車單" loading="lazy">`).join('')}</div>`:''}
+${t.status==='returned'&&t.note?`<div class="retnote">退回原因：${esc(t.note)}</div>`:''}
+${S.retId===t.id?`<label>退回原因<input id="retIn" placeholder="例：缺停車單"></label><div class="actions"><button class="red" data-act="retok" data-id="${esc(t.id)}">確認退回</button><button class="ghost" data-act="retcancel">取消</button></div>`:
+`<div class="actions">${t.status!=='approved'?`<button data-act="ok" data-id="${esc(t.id)}">核准</button>`:''}${t.status!=='returned'?`<button data-act="ret" data-id="${esc(t.id)}">退回</button>`:''}<button data-act="edit" data-id="${esc(t.id)}">修改</button><button data-act="copy" data-id="${esc(t.id)}">複製明細</button><button class="${S.delId===t.id?'red':'ghost'}" data-act="del" data-id="${esc(t.id)}">${S.delId===t.id?'再按一次刪除':'刪除'}</button></div>`}
+</article>`}).join('');
+return `<h2>紀錄</h2>
+<div class="filters"><label>類型<select id="ft">${['全部','行程','停車'].map(k=>`<option ${k===S.ft?'selected':''}>${k}</option>`).join('')}</select></label><label>組別<select id="fg">${groupOpts(S.fg,true)}</select></label><label>狀態<select id="fs">${['全部','submitted','approved','returned'].map(k=>`<option value="${k}" ${k===S.fs?'selected':''}>${k==='全部'?'全部':ST[k]}</option>`).join('')}</select></label></div>
+${list.length?`<div class="cards">${cards}</div>`:`<div class="empty">沒有符合的紀錄。到「記一趟」或「記停車」新增。</div>`}`}
+function agg(key){const m=new Map();for(const t of S.trips){if(t.status==='returned')continue;const k=key(t)||'（未填）';const c=calc(t);const r=m.get(k)||{n:0,km:0,fuel:0,park:0,toll:0,trans:0,total:0,ok:0};r.n++;r.trans+=c.trans;r.km+=c.km;r.fuel+=c.fuel;r.park+=c.park;r.toll+=c.toll;r.total+=c.total;if(t.status==='approved')r.ok+=c.total;m.set(k,r)}return[...m.entries()].sort((a,b)=>b[1].total-a[1].total)}
+function vSum(){
+const g=agg(t=>t.group),p=agg(t=>(t.person||'')+'｜'+(t.group||'')),sc=agg(t=>t.scene);
+const tot=g.reduce((a,[,r])=>({total:a.total+r.total,park:a.park+r.park,trans:a.trans+r.trans,km:a.km+r.km,ok:a.ok+r.ok}),{total:0,park:0,trans:0,km:0,ok:0});
+const solo=S.trips.filter(t=>t.kind==='parking'&&t.status!=='returned').reduce((a,t)=>a+num(t.amount),0);
+const pend=S.trips.filter(t=>t.status==='submitted').length;
+const gRows=g.map(([k,r])=>{const cash=num((S.cfg.cash||{})[k]);const bal=cash-r.total;return `<tr class="${cash&&bal<0?'neg':''}"><td>${esc(k)}</td><td class="n">${r.n}</td><td class="n">${km1(r.km)}</td><td class="n">${money(r.trans)}</td><td class="n">${money(r.park)}</td><td class="n"><b>${money(r.total)}</b></td><td class="n">${money(r.ok)}</td><td class="n">${cash?money(cash):'—'}</td><td class="n bal">${cash?money(bal):'—'}</td></tr>`}).join('');
+const simple=(rows,h)=>`<div class="scroll"><table><thead><tr><th>${h}</th><th class="n">筆數</th><th class="n">里程 km</th><th class="n">交通費</th><th class="n">停車費</th><th class="n">合計</th></tr></thead><tbody>${rows.map(([k,r])=>`<tr><td>${esc(k)}</td><td class="n">${r.n}</td><td class="n">${km1(r.km)}</td><td class="n">${money(r.trans)}</td><td class="n">${money(r.park)}</td><td class="n">${money(r.total)}</td></tr>`).join('')}</tbody></table></div>`;
+return `<h2>製片彙整</h2>
+<div class="kpis"><div><b>${money(tot.total)}</b><span>總計（不含退回）</span></div><div><b>${money(tot.trans)}</b><span>交通費（油資＋國道）</span></div><div><b>${money(tot.park)}</b><span>停車費（其中單獨停車 ${money(solo)}）</span></div><div><b>${money(tot.ok)}</b><span>已核准</span></div><div><b>${pend} 筆</b><span>待核准</span></div></div>
+<div class="actions" style="margin-bottom:14px"><button class="pri" data-csv>下載 CSV（Excel 可開）</button><button data-copyall>複製文字彙整</button><label class="btn" style="flex-direction:row;color:var(--ink);font-size:15px">匯入組員檔案<input type="file" accept=".json,application/json" multiple data-import hidden></label></div>
+${g.length?`<h3>依組別（含零用金餘額）</h3><div class="scroll"><table><thead><tr><th>組別</th><th class="n">筆數</th><th class="n">里程 km</th><th class="n">交通費</th><th class="n">停車費</th><th class="n">合計</th><th class="n">已核准</th><th class="n">零用金</th><th class="n">餘額</th></tr></thead><tbody>${gRows}</tbody></table></div>
+<h3>依人</h3>${simple(p,'姓名｜組別')}<h3>依場次</h3>${simple(sc,'場次')}`:'<div class="empty">還沒有可彙整的行程。</div>'}
+<p class="note">交通費＝油資＋國道通行費；停車費＝行程中各站的停車費＋單獨記的停車費。零用金在「設定」填寫；餘額＝零用金－該組合計（不含退回），負數表示超支。</p>`}
+function vRules(){const c=S.cfg;
+return `<h2>設定</h2><div class="sheet" style="max-width:720px">
+<label>專案名稱<input id="cName" value="${esc(c.name)}"></label>
+<h3>每公里單價</h3>
+<div class="grid g3">${Object.entries(VEH).map(([k,l])=>`<label>${l}（元／km）<input id="r_${k}" type="number" step="0.1" min="0" inputmode="decimal" value="${esc(c.rates[k])}"></label>`).join('')}</div>
+<div class="actions" style="margin-top:10px"><button data-preset="gov">套用公務標準（汽車 3、機車 2）</button></div>
+<p class="note">要用實際油錢時，可填「當日油價 ÷ 油耗」，例如油價 30 元、油耗 12 km/L，填 2.5。</p>
+<h3>組別</h3>
+<label>用頓號或逗號分隔<input id="cGroups" value="${esc((c.groups||[]).join('、'))}"></label>
+<h3>零用金（預支給各組的金額）</h3>
+<div class="grid g3">${(c.groups||[]).map((g,i)=>`<label>${esc(g)}<input data-cash="${i}" type="number" min="0" inputmode="numeric" value="${esc((c.cash||{})[g]??'')}" placeholder="0"></label>`).join('')}</div>
+<div class="actions" style="margin-top:16px"><button class="pri" data-savecfg>儲存設定</button></div>
+</div>
+<div class="sheet" style="max-width:720px;margin-top:20px">
+<h2>備份與分享</h2>
+<p class="mute" style="margin-top:-6px">紀錄只存在這支手機的這個瀏覽器。換手機、清除瀏覽器資料前，請先匯出備份。iPhone 建議把網頁「加入主畫面」再從主畫面打開，避免 Safari 清掉久沒開的網站資料。</p>
+<label>你的名字（會記在備份檔裡）<input id="bkName" placeholder="例：王小明"></label>
+<div class="actions" style="margin-top:12px"><button class="pri" data-backup>匯出備份檔</button><label class="btn" style="flex-direction:row;color:var(--ink);font-size:15px">匯入備份或組員檔案<input type="file" accept=".json,application/json" multiple data-import hidden></label></div>
+<p class="note">分享給製片：每個人匯出備份檔，用 LINE 傳給製片；製片在「製片彙整」按「匯入組員檔案」，可以一次選好幾個。同一筆紀錄重複匯入時，保留最後修改的版本。停車單照片會一起帶過去。</p>
+</div>
+<h3>測試資料</h3>
+<div class="actions"><button data-samples>載入示例資料</button><button class="red" data-clearsample>刪除示例資料（${S.trips.filter(t=>t.sample).length} 筆）</button></div>`}
+/* ---------- export ---------- */
+function rowsAll(){return S.trips.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(t=>{const c=calc(t);return[t.date,t.kind==='parking'?'停車':'行程',t.group,t.person,t.kind==='parking'?'':(VEH[t.vehicle]||''),t.purpose,t.scene,t.props||t.time||'',routeText(t),km1(c.km),c.rate,c.fuel,c.toll,c.trans,c.park,c.total,ST[t.status]||'',t.note||'']})}
+function csv(){const h=['日期','類型','組別','姓名','車種','事由','場次','道具／時段','路線或地點','里程km','每公里單價','油資','國道通行費','交通費小計','停車費','合計','狀態','退回原因'];return '﻿'+[h].concat(rowsAll()).map(r=>r.map(v=>{const s=String(v??'');return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(',')).join('\r\n')}
+function tripText(t){const c=calc(t);if(t.kind==='parking')return `${t.date} ${t.group} ${t.person}（停車）\n地點：${t.place}${t.time?'｜'+t.time:''}\n停車費 ${c.park} 元${t.scene?'｜'+t.scene:''}${t.purpose?'｜'+t.purpose:''}`;return `${t.date} ${t.group} ${t.person}（${VEH[t.vehicle]}）\n路線：${(t.stops||[]).map(s=>s.n+(num(s.pk)?`（停車 ${num(s.pk)}）`:'')).join(' → ')}\n里程 ${km1(c.km)} km × ${c.rate} 元 ＝ ${c.fuel} 元\n交通費 ${c.trans} 元（含國道 ${c.toll} 元）｜停車費 ${c.park} 元\n合計 ${c.total} 元${t.scene?'｜'+t.scene:''}${t.purpose?'｜'+t.purpose:''}`}
+function dl(name,data,type){const b=new Blob([data],{type});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+const stamp=()=>today().replace(/-/g,'');
+function exportBackup(){const ids=new Set();S.trips.forEach(t=>{if(t.ph)ids.add(t.ph);(t.stops||[]).forEach(s=>s.ph&&ids.add(s.ph))});const photos={};ids.forEach(id=>{if(isImg(S.PH[id]))photos[id]=S.PH[id]});
+const who=($('#bkName')?.value||'').trim();
+dl(`crew-backup-${stamp()}-${new Date().toTimeString().slice(0,5).replace(':','')}.json`,JSON.stringify({app:'crew-trip',v:1,exportedAt:new Date().toISOString(),who,cfg:S.cfg,trips:S.trips,photos}),'application/json');toast('已產生備份檔')}
+const FIELDS=['kind','date','group','person','vehicle','purpose','scene','props','toll','status','note','updatedAt','sample','place','amount','time'];
+function clean(t){const o={};for(const k of FIELDS)if(t[k]!==undefined&&(typeof t[k]==='string'||typeof t[k]==='number'||typeof t[k]==='boolean'))o[k]=typeof t[k]==='string'?t[k].slice(0,300):t[k];
+if(typeof t.ph==='string')o.ph=t.ph.slice(0,60);if(o.kind!=='parking'){o.kind=undefined;delete o.kind;o.stops=(Array.isArray(t.stops)?t.stops:[]).slice(0,30).map(s=>({n:String(s?.n??'').slice(0,100),km:num(s?.km),pk:num(s?.pk),...(typeof s?.ph==='string'?{ph:s.ph.slice(0,60)}:{})}))}
+if(!['submitted','approved','returned'].includes(o.status))o.status='submitted';if(!VEH[o.vehicle])o.vehicle='car';return o}
+async function importFiles(files){let add=0,upd=0,bad=0;const whos=[];
+for(const f of files){try{const d=JSON.parse(await f.text());if(d.app!=='crew-trip'||!Array.isArray(d.trips))throw 0;if(typeof d.who==='string'&&d.who)whos.push(d.who.slice(0,20));
+for(const [id,u] of Object.entries(d.photos||{}))if(isImg(u)&&!S.PH[id])await phPut(String(id).slice(0,60),u);
+for(const raw of d.trips){const id=String(raw.id||'').slice(0,60)||newId('t');const t=clean(raw);const i=S.trips.findIndex(x=>x.id===id);
+if(i<0){S.trips.push(Object.assign({id},t));add++}else if(num(t.updatedAt)>num(S.trips[i].updatedAt)){S.trips[i]=Object.assign({id},t);upd++}}}catch(e){bad++}}
+saveLocal();render();toast((whos.length?whos.join('、')+'：':'')+`新增 ${add} 筆、更新 ${upd} 筆`+(bad?`，${bad} 個檔案無法讀取`:''))}
+function loadSamples(){const base=Date.now();const mk=(id,o)=>Object.assign({id,sample:true,status:'submitted',note:'',updatedAt:base},o);
+const sm=[mk('s1',{date:'2026-11-28',group:'美術組',person:'林美術',vehicle:'car',purpose:'取道具、買陳設',scene:'第 12 場',props:'桌燈、木櫃、老電視',toll:0,status:'approved',stops:[{n:'美術工作室',km:0,pk:0},{n:'道具行',km:6.2,pk:40},{n:'二手家具行',km:8.9,pk:30},{n:'租借公司',km:11.4,pk:60},{n:'片場',km:14.7,pk:100}]}),
+mk('s2',{date:'2026-11-29',group:'美術組',person:'陳道具',vehicle:'scooter',purpose:'補買小道具',scene:'第 15 場',props:'相框、乾燥花',toll:0,stops:[{n:'片場',km:0,pk:0},{n:'花市',km:5.3,pk:20},{n:'片場',km:5.3,pk:0}]}),
+mk('s3',{date:'2026-11-29',group:'器材組',person:'張器材',vehicle:'truck',purpose:'載燈具',scene:'第 12、15 場',props:'燈具車',toll:146,stops:[{n:'器材公司（林口）',km:0,pk:0},{n:'片場',km:38.5,pk:150}]}),
+mk('s4',{kind:'parking',date:'2026-11-28',group:'美術組',person:'林美術',place:'片場旁停車場',amount:250,time:'08:00–20:00',scene:'第 12 場',purpose:'拍攝日整天停車'})];
+for(const t of sm)if(!S.trips.some(x=>x.id===t.id))S.trips.push(t);saveLocal();render();toast('已載入示例資料')}
+async function copy(txt){try{await navigator.clipboard.writeText(txt);toast('已複製')}catch(e){toast('無法複製，請改用下載')}}
+/* ---------- photo (IndexedDB) ---------- */
+let idbP=null;
+function idb(){if(idbP)return idbP;idbP=new Promise((res,rej)=>{try{const r=indexedDB.open('crewtrip-photos',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});return idbP}
+async function phPut(id,url){const d=await idb();await new Promise((res,rej)=>{const tx=d.transaction('p','readwrite');tx.objectStore('p').put(url,id);tx.oncomplete=res;tx.onerror=()=>rej(tx.error)});S.PH[id]=url}
+async function phLoadAll(){try{const d=await idb();await new Promise(res=>{const tx=d.transaction('p');const st=tx.objectStore('p');const rq=st.openCursor();rq.onsuccess=()=>{const c=rq.result;if(c){S.PH[c.key]=c.value;c.continue()}else res()};rq.onerror=res})}catch(e){S.photoOff=true}}
+const isImg=u=>typeof u==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(u);
+const phSrc=id=>isImg(S.PH[id])?S.PH[id]:'';
+const toURL=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
+async function shrink(file){try{const bmp=await createImageBitmap(file);const k=Math.min(1,1024/Math.max(bmp.width,bmp.height));const cv=document.createElement('canvas');cv.width=Math.round(bmp.width*k);cv.height=Math.round(bmp.height*k);cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height);return await new Promise(r=>cv.toBlob(b=>r(b||file),'image/jpeg',.7))}catch(e){return file}}
+async function upPhotoP(file){const P=S.P;P.up=true;render();try{const b=await shrink(file);const id=newId('p');await phPut(id,await toURL(b));P.ph=id}catch(e){toast('照片上傳失敗：'+(e&&e.code||'請再試一次'))}P.up=false;if(S.view==='parking')render()}
+async function upPhoto(i,file){const s=S.F.stops[i];s.up=true;render();try{const b=await shrink(file);const id=newId('p');await phPut(id,await toURL(b));s.ph=id}catch(e){toast('照片上傳失敗：'+(e&&e.code||'請再試一次'))}s.up=false;if(S.view==='new')render()}
+/* ---------- events ---------- */
+document.addEventListener('input',e=>{const el=e.target;if(el.dataset.p&&S.P){S.P[el.dataset.p]=el.value;upP();return}if(!S.F||S.view!=='new')return;
+if(el.dataset.f){S.F[el.dataset.f]=el.value;if(el.dataset.f==='vehicle'){}upTotal()}
+else if(el.dataset.s!==undefined){S.F.stops[+el.dataset.s][el.dataset.k]=el.value;upTotal()}});
+document.addEventListener('change',e=>{const el=e.target;
+if(el.id==='ft'){S.ft=el.value;render()}else if(el.id==='fg'){S.fg=el.value;render()}else if(el.id==='fs'){S.fs=el.value;render()}
+else if(el.dataset.ph!==undefined&&el.files&&el.files[0])upPhoto(+el.dataset.ph,el.files[0])
+else if(el.dataset.pph&&el.files&&el.files[0])upPhotoP(el.files[0])
+else if('import' in el.dataset&&el.files&&el.files.length){importFiles([...el.files]);el.value=''}});
+document.addEventListener('click',async e=>{const b=e.target.closest('button,a#gmap');if(!b)return;
+if(b.id==='gmap'){if(b.getAttribute('aria-disabled')){e.preventDefault();toast('先填至少兩站的地點')}return}
+const d=b.dataset;
+if('add' in d){const st=S.F.stops;st.push({n:'',km:'',pk:''});render();const ins=document.querySelectorAll('input[data-k="n"]');ins[ins.length-1]?.focus()}
+else if(d.rm){S.F.stops.splice(+d.rm,1);render()}
+else if('reset' in d){S.F=blank();render()}
+else if('resetp' in d){S.P=blankP();render()}
+else if('savep' in d){const P=S.P;if(!P.person.trim()){toast('請填姓名');return}if(!num(P.amount)){toast('請填金額');return}
+S.busy=true;render();const body={kind:'parking',date:P.date,group:P.group,person:P.person.trim(),place:P.place.trim(),amount:num(P.amount),time:P.time,scene:P.scene,purpose:P.purpose,...(P.ph?{ph:P.ph}:{}),status:'submitted',note:'',updatedAt:Date.now(),...(S.uid?{by:S.uid}:{})};
+const old=P.id&&S.trips.find(t=>t.id===P.id);if(old&&old.sample)body.sample=true;
+try{await putTrip(body,P.id);toast(P.id?'已更新，狀態改回待核准':'已送出');S.P=blankP()}catch(err){toast('儲存失敗：'+(err&&err.code||'請再試一次'))}S.busy=false;render()}
+else if('save' in d){const F=S.F;if(!F.person.trim()){toast('請填姓名');return}if(F.stops.filter(s=>s.n.trim()).length<2){toast('至少要填兩站');return}
+S.busy=true;render();const body={date:F.date,group:F.group,person:F.person.trim(),vehicle:F.vehicle,purpose:F.purpose,scene:F.scene,props:F.props,toll:num(F.toll),stops:F.stops.map((s,i)=>({n:s.n.trim(),km:i?num(s.km):0,pk:num(s.pk),...(s.ph?{ph:s.ph}:{})})),status:'submitted',note:'',updatedAt:Date.now(),...(S.uid?{by:S.uid}:{})};
+const old=F.id&&S.trips.find(t=>t.id===F.id);if(old&&old.sample)body.sample=true;
+try{await putTrip(body,F.id);toast(F.id?'已更新，狀態改回待核准':'已送出');S.F=blank()}catch(err){toast('儲存失敗：'+(err&&err.code||'請再試一次'))}S.busy=false;render()}
+else if(d.act){const id=d.id;const t=S.trips.find(x=>x.id===id);
+try{
+if(d.act==='ok'){await patchTrip(id,{status:'approved',note:'',updatedAt:Date.now()});toast('已核准')}
+else if(d.act==='ret'){S.retId=id;S.delId=null;render();$('#retIn')?.focus()}
+else if(d.act==='retcancel'){S.retId=null;render()}
+else if(d.act==='retok'){const note=($('#retIn')?.value||'').trim();S.retId=null;await patchTrip(id,{status:'returned',note,updatedAt:Date.now()});toast('已退回')}
+else if(d.act==='edit'&&t&&t.kind==='parking'){S.P={id:t.id,kind:'parking',date:t.date,group:t.group,person:t.person||'',place:t.place||'',amount:t.amount??'',time:t.time||'',scene:t.scene||'',purpose:t.purpose||'',ph:t.ph||''};location.hash='parking'}
+else if(d.act==='edit'&&t){S.F=JSON.parse(JSON.stringify({id:t.id,date:t.date,group:t.group,person:t.person,vehicle:t.vehicle,purpose:t.purpose||'',scene:t.scene||'',props:t.props||'',toll:t.toll||0,stops:t.stops||[]}));location.hash='new'}
+else if(d.act==='copy'&&t)copy(tripText(t));
+else if(d.act==='del'){if(S.delId===id){S.delId=null;await delTrip(id);toast('已刪除')}else{S.delId=id;render()}}
+}catch(err){toast('操作失敗：'+(err&&err.code||'請再試一次'))}}
+else if('csv' in d){dl('crew-expense-'+stamp()+'.csv',csv(),'text/csv')}
+else if('backup' in d)exportBackup()
+else if('samples' in d)loadSamples()
+else if('copyall' in d){copy(agg(t=>t.group).map(([k,r])=>`${k}：${r.n} 筆，${km1(r.km)} km，交通費 ${Math.round(r.trans)} 元，停車費 ${Math.round(r.park)} 元，合計 ${Math.round(r.total)} 元`).join('\n'))}
+else if(d.preset==='gov'){$('#r_car').value=3;$('#r_scooter').value=2}
+else if('savecfg' in d){const groups=$('#cGroups').value.split(/[、,，]/).map(s=>s.trim()).filter(Boolean);const cash={};document.querySelectorAll('[data-cash]').forEach(i=>{const g=(S.cfg.groups||[])[+i.dataset.cash];if(g&&num(i.value))cash[g]=num(i.value)});
+const cfg={name:$('#cName').value.trim()||'劇組交通報帳',rates:{car:num($('#r_car').value),scooter:num($('#r_scooter').value),truck:num($('#r_truck').value)},groups:groups.length?groups:DEF.groups,cash};
+try{await putCfg(cfg);toast('設定已儲存')}catch(err){toast('儲存失敗：'+(err&&err.code||'請再試一次'))}}
+else if('clearsample' in d){const ids=S.trips.filter(t=>t.sample).map(t=>t.id);for(const id of ids){try{await delTrip(id)}catch(err){}}toast('已刪除示例行程')}
+});
+/* ---------- boot ---------- */
+route();
+S.mode='local';loadLocal();render();
+phLoadAll().then(()=>render());
+}
+</script>
+</body>
+</html>
