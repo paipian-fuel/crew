@@ -38,6 +38,9 @@ h3{font-size:17px;margin:18px 0 8px}
 .note{font-size:14px;color:var(--mute);margin:6px 0 0}
 label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
 input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--rule);border-radius:6px;padding:9px 10px;min-height:44px;width:100%}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left}
+input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
+input[type=date]::-webkit-datetime-edit{padding:0}
 input:focus-visible,select:focus-visible,button:focus-visible,a.btn:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
 button,a.btn,label.btn{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:6px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 button:hover,a.btn:hover,label.btn:hover{background:var(--soft)}
